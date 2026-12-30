@@ -144,6 +144,12 @@ int main_init_tasks(esp_sleep_wakeup_cause_t * esp_sleep_wakeup_cause){
         main_printf(TAG,"modbus tcp task inited success\n");
     }
 #endif
+#if ENABLE_DEEP_SLEEP
+    res = task_create(sleep_control_task, "sleep_control_task", 2464, (void *)esp_sleep_wakeup_cause, (tskIDLE_PRIORITY + 2), &sleep_control_handle_id);
+    if (res != pdTRUE) {
+        ESP_LOGE(TAG, "create sleep_control_task failed");
+    }
+#endif /*ENABLE_DEEP_SLEEP*/
     /* Start all user tasks */
     user_tasks_start((void *)esp_sleep_wakeup_cause);
 #if LWIP_HTTPD_USE_SOCKS

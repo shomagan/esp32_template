@@ -22,7 +22,9 @@
 
 #define SCD41_TASK_PERIOD_MS 20000u
 #define SCD41_I2C_ADDRESS 0x62
-#define SCD41_CMD_START_MEASUREMENT 0x21B1
+#define SCD41_CMD_MEASURE_SINGLE_SHOT 0x219D
+#define SCD41_CMD_STOP_PERIODIC_MEASUREMENT 0x3F86
+#define SCD41_SINGLE_SHOT_TIME_MS 5100u
 #define SCD41_CMD_READ_MEASUREMENT 0xEC05
 #define SLEEP_IS_ACTIVE ENABLE_DEEP_SLEEP
 #define MIN_WORK_TIME_MINUTE 2
@@ -66,7 +68,7 @@ static int scd41_task_init(void);
 static int scd41_task_deinit(void);
 static int handle_sleeping(u32 minutes_of_the_day);
 static esp_err_t scd41_driver_init(void);
-static esp_err_t scd41_start_measurement(void);
+static esp_err_t scd41_send_command(u16 command);
 static esp_err_t scd41_read_measurement(uint16_t *co2_ppm, float *humidity, float *temperature);
 static int handle_scd_data(uint16_t co2_level, float humidity, float temperature, u8 *co2_level_captured);
 static int store_array_of_co2_levels(uint16_t co2_level);
@@ -103,8 +105,11 @@ void scd41_task(void *arg){
          uint16_t co2_level = 0;
          float humidity = 0.0f;
          float temperature = 0.0f;
-         scd41_start_measurement();
-         link_functions.os_thread_delay(5000); /*measurement to be stable*/
+         esp_err_t start_result = scd41_send_command(SCD41_CMD_MEASURE_SINGLE_SHOT);
+         if (start_result != ESP_OK) {
+            link_functions.os_log_error(TAG, "Failed to start measurement: %s", esp_err_to_name(start_result));
+         }
+         link_functions.os_thread_delay(SCD41_SINGLE_SHOT_TIME_MS);
          if (scd41_read_measurement(&co2_level, &humidity, &temperature) == ESP_OK)         {
             handle_scd_data(co2_level, humidity, temperature, &co2_level_captured);
          } else {
@@ -206,11 +211,11 @@ static esp_err_t scd41_driver_init(void){
    };
    i2c_param_config(I2C_NUM_0, &conf);
    i2c_driver_install(I2C_NUM_0, conf.mode, 0, 0, 0);
-   return ESP_OK;
+   return scd41_send_command(SCD41_CMD_STOP_PERIODIC_MEASUREMENT);
 }
 
-static esp_err_t scd41_start_measurement(void){
-   uint8_t cmd[] = {(SCD41_CMD_START_MEASUREMENT >> 8) & 0xFF, SCD41_CMD_START_MEASUREMENT & 0xFF};
+static esp_err_t scd41_send_command(u16 command) {
+   u8 cmd[] = {(command >> 8) & 0xFF, command & 0xFF};
    i2c_cmd_handle_t handle = i2c_cmd_link_create();
    i2c_master_start(handle);
    i2c_master_write_byte(handle, (SCD41_I2C_ADDRESS << 1) | I2C_MASTER_WRITE, true);

@@ -59,7 +59,7 @@
 #define MAIN_DEBUG_ASSERT(message, assertion)
 #endif  //main_noassert
 /*task config start */
-#define ENABLE_DEEP_SLEEP 0
+#define ENABLE_DEEP_SLEEP 1
 #define SLIP_ENABLE 0 /*enable slip handling over wifi or uart*/
 #define UDP_BROADCAST_ENABLE 1
 #define UDP_BROADCAST_UDP_REQUEST_ENABLE 1

@@ -53,7 +53,7 @@ void sleep_control_task(void *arg){
    u64 task_counter=0;
    u16 alive_init_value = (ALIVE_DEFAULT_S*1000) / SLEEP_CONTROL_TASK_PERIOD_MS;
    u16 alive_timer;/*represents time only after which we can start the sleep process*/
-   TickType_t task_timer;
+   TickType_t task_timer = task_get_tick_count();
    regs_global->vars.wake_up_cause = *esp_sleep_wakeup_cause;
    if (wake_up_control(*esp_sleep_wakeup_cause)==WAKE_UP_CANCELED){
       alive_timer = 0;
@@ -151,7 +151,7 @@ static void rtc_setup_wakeup_pin(void){
         .intr_type = GPIO_INTR_DISABLE
     };
     ESP_ERROR_CHECK(gpio_config(&config));
-    ESP_ERROR_CHECK(esp_deep_sleep_enable_gpio_wakeup(BIT(EXT_WAKEUP_PIN), 1u));
+    ESP_ERROR_CHECK(esp_sleep_enable_gpio_wakeup_on_hp_periph_powerdown(BIT(EXT_WAKEUP_PIN), ESP_GPIO_WAKEUP_GPIO_HIGH));
 #endif
 }
 static int rtc_setup_wakeup_timer(u16 seconds){
@@ -184,9 +184,8 @@ static void display_good_bye_message(void){
 static int wake_up_control(esp_sleep_wakeup_cause_t  esp_sleep_wakeup_cause){
    int result = WAKE_UP_CANCELED;
    u32 deep_sleep_pin = 0;
-   if (ESP_SLEEP_WAKEUP_EXT0 == esp_sleep_wakeup_cause ||
-       ESP_SLEEP_WAKEUP_EXT1 == esp_sleep_wakeup_cause ||
-       ESP_SLEEP_WAKEUP_GPIO == esp_sleep_wakeup_cause){
+   const u32 pin_wakeup_mask = BIT(ESP_SLEEP_WAKEUP_EXT0) | BIT(ESP_SLEEP_WAKEUP_EXT1) | BIT(ESP_SLEEP_WAKEUP_GPIO);
+   if ((u32)esp_sleep_wakeup_cause & pin_wakeup_mask){
       task_delay_ms(2000 / portTICK_PERIOD_MS);
       deep_sleep_pin = gpio_get_level(EXT_WAKEUP_PIN);
       if (1u==deep_sleep_pin){/*dont wake up if pressed less than 1 sec*/
